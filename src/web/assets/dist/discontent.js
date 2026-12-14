@@ -36,6 +36,7 @@
         $search: null,
         $filter: null,
         $view: null,
+        extraFilters: null,
         searchTimeout: null,
 
         init: function (settings) {
@@ -49,6 +50,15 @@
             this.addListener(this.$search, 'keydown', 'onSearchKeydown');
             this.addListener(this.$filter, 'change', 'reload');
             this.addListener(this.$view, 'change', 'reload');
+
+            // Any further dropdowns a page adds (Entry Types' colour), each
+            // with its own query param.
+            this.extraFilters = $.map(settings.extraFilters || [], function (f) {
+                return { $select: $(f.selector), param: f.param };
+            });
+            for (var i = 0; i < this.extraFilters.length; i++) {
+                this.addListener(this.extraFilters[i].$select, 'change', 'reload');
+            }
 
             // Delegated on the document so it survives both table rebuilds and
             // Vue replacing the mount element.
@@ -70,6 +80,12 @@
             var filter = this.$filter.val();
             if (filter) {
                 params[this.settings.filterParam || 'type'] = filter;
+            }
+            for (var i = 0; i < this.extraFilters.length; i++) {
+                var value = this.extraFilters[i].$select.val();
+                if (value) {
+                    params[this.extraFilters[i].param] = value;
+                }
             }
             var view = this.$view.val();
             if (view) {

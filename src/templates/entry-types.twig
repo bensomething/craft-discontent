@@ -35,6 +35,15 @@
             value: initialFilter ?? '',
             inputAttributes: { aria: { label: 'Usage'|t('discontent') } },
         }) }}
+        {# Omitted when the entry types don’t use at least two colours. #}
+        {% if colors is not empty %}
+            {{ forms.select({
+                id: 'ct-color',
+                options: colors,
+                value: initialColor ?? '',
+                inputAttributes: { aria: { label: 'Color'|t('app') } },
+            }) }}
+        {% endif %}
         {# Omitted entirely when “Show all” is the only view that applies. #}
         {% if views is not empty %}
             {{ forms.select({
@@ -73,6 +82,7 @@
             searchSelector: '#ct-search',
             filterSelector: '#ct-usage',
             filterParam: 'usage',
+            extraFilters: [{ selector: '#ct-color', param: 'color' }],
             viewSelector: '#ct-view',
             viewParam: 'view',
             editAction: 'entry-types/edit',

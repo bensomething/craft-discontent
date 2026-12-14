@@ -7,6 +7,7 @@ use Craft;
 use craft\base\CpEditable;
 use craft\base\ElementContainerFieldInterface;
 use craft\base\FieldInterface;
+use craft\enums\Color;
 use craft\helpers\AdminTable;
 use craft\helpers\Cp;
 use craft\helpers\Html;
@@ -58,8 +59,10 @@ class EntryTypesController extends Controller
         $total = 0;
         $withSlug = 0;
         $withStatus = 0;
+        $colors = [];
         foreach (Craft::$app->getEntries()->getAllEntryTypes() as $entryType) {
             $total++;
+            $colors[self::colorValue($entryType)] = true;
             if ($entryType->showSlugField) {
                 $withSlug++;
             }
@@ -100,7 +103,47 @@ class EntryTypesController extends Controller
             'initialSearch' => (string)$request->getParam('search', ''),
             'initialFilter' => (string)$request->getParam('usage', ''),
             'initialView' => $initialView,
+            'colors' => $this->colorOptions($colors, (string)$request->getParam('color', '')),
+            'initialColor' => (string)$request->getParam('color', ''),
         ]);
+    }
+
+    /**
+     * The colour dropdown: the colours in use, in Craft’s own order, plus
+     * “No color” when some entry types have none. Offered only when there are
+     * at least two to choose between. A shared link keeps its own colour.
+     *
+     * @param array<string, true> $inUse Colour values in use ('' for none).
+     * @return list<array{label: string, value: string}>
+     */
+    private function colorOptions(array $inUse, string $selected): array
+    {
+        if ($selected !== '') {
+            $inUse[$selected === 'none' ? '' : $selected] = true;
+        }
+        if (count($inUse) < 2) {
+            return [];
+        }
+
+        $options = [['label' => Craft::t('discontent', 'All colors'), 'value' => '']];
+        foreach (Color::cases() as $color) {
+            if (isset($inUse[$color->value])) {
+                $options[] = ['label' => Craft::t('app', $color->name), 'value' => $color->value];
+            }
+        }
+        if (isset($inUse[''])) {
+            $options[] = ['label' => Craft::t('app', 'No color'), 'value' => 'none'];
+        }
+
+        return $options;
+    }
+
+    /**
+     * An entry type’s colour as a filter value, '' when it has none.
+     */
+    private static function colorValue(EntryType $entryType): string
+    {
+        return $entryType->color?->value ?? '';
     }
 
     public function actionTableData(): Response
@@ -112,6 +155,7 @@ class EntryTypesController extends Controller
         $limit = max(1, (int)$request->getParam('per_page', 100));
         $search = trim((string)$request->getParam('search', ''));
         $usage = $request->getParam('usage');
+        $color = (string)$request->getParam('color', '');
         // The views are mutually exclusive: unused entry types have no instances.
         $view = (string)$request->getParam('view', '');
         $unused = $view === 'unused';
@@ -127,6 +171,12 @@ class EntryTypesController extends Controller
         // Usage-kind filter
         if (in_array($usage, ['section', 'matrix', 'ckeditor'], true)) {
             $entryTypes = array_filter($entryTypes, fn(EntryType $et) => !empty($kinds[$et->id][$usage]));
+        }
+
+        // Colour filter — 'none' for the ones without a colour.
+        if ($color !== '') {
+            $want = $color === 'none' ? '' : $color;
+            $entryTypes = array_filter($entryTypes, fn(EntryType $et) => self::colorValue($et) === $want);
         }
 
         // Unused filter

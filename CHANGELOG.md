@@ -1,5 +1,9 @@
 # Release Notes for Discontent
 
+## Unreleased
+
+- Added a **Color** filter to the Entry Types page, with a **No color** option for the ones without.
+
 ## 1.0.0-beta.3 - 2026-11-17
 
 - Added a **Sites** column to the Sections page on multi-site installs, and searching Sections now matches site names.

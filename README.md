@@ -43,7 +43,7 @@ Filter by **section type**, or show: **Has / No URLs** and **Has / No versioning
 | Used by | The sections and fields using it |
 | Slug, Status | Whether authors see those fields |
 
-Filter by **usage** (sections, Matrix or CKEditor), or show: **Unused**, **Has instances** (renamed where it's used, each instance listed under it), **Has / No slug** and **Has / No status**.
+Filter by **usage** (sections, Matrix or CKEditor) or **colour**, or show: **Unused**, **Has instances** (renamed where it's used, each instance listed under it), **Has / No slug** and **Has / No status**.
 
 ### Fields
 
