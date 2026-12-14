@@ -1,6 +1,6 @@
 # Release Notes for Discontent
 
-## Unreleased
+## 1.0.0-beta.4 - 2026-12-14
 
 - Added a **Color** filter to the Entry Types page, with a **No color** option for the ones without.
 
