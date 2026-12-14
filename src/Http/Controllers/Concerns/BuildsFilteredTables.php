@@ -84,7 +84,8 @@ trait BuildsFilteredTables
             ->width(match ($filterCount) {
                 0 => FieldWidth::Full,
                 1 => FieldWidth::ThreeQuarters,
-                default => FieldWidth::Half,
+                2 => FieldWidth::Half,
+                default => FieldWidth::Quarter,
             });
     }
 

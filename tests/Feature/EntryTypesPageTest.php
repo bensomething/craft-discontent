@@ -17,10 +17,13 @@ use CraftCms\Cms\Field\Matrix;
 use Illuminate\Testing\TestResponse;
 use Override;
 
+use function CraftCms\Cms\t;
+
 /**
  * The Entry Types page and its rows. Fixtures: Article, used by the News section,
  * which renames it Story (an instance); Block, used by a Matrix field, hiding its
- * expiry date; and Orphan, used by nothing and hiding its slug, status and post date.
+ * expiry date, coloured red; and Orphan, used by nothing and hiding its slug, status
+ * and post date, coloured blue. Article has no colour.
  */
 final class EntryTypesPageTest extends TestCase
 {
@@ -30,13 +33,14 @@ final class EntryTypesPageTest extends TestCase
         parent::setUp();
 
         $article = EntryTypeFactory::new()->create(['name' => 'Article', 'handle' => 'article']);
-        $block = EntryTypeFactory::new()->create(['name' => 'Block', 'handle' => 'block', 'showExpiryDateField' => false]);
+        $block = EntryTypeFactory::new()->create(['name' => 'Block', 'handle' => 'block', 'showExpiryDateField' => false, 'color' => 'red']);
         EntryTypeFactory::new()->create([
             'name' => 'Orphan',
             'handle' => 'orphan',
             'showSlugField' => false,
             'showStatusField' => false,
             'showPostDateField' => false,
+            'color' => 'blue',
         ]);
 
         $section = SectionFactory::new()->create(['name' => 'News', 'handle' => 'news']);
@@ -59,8 +63,9 @@ final class EntryTypesPageTest extends TestCase
     {
         $ui = $this->ui();
 
-        $this->assertSame(['search', 'usage', 'view'], array_keys($ui['fields']));
+        $this->assertSame(['search', 'usage', 'color', 'view'], array_keys($ui['fields']));
         $this->assertSame(['', 'section', 'matrix'], $ui['fields']['usage']);
+        $this->assertSame(['', 'red', 'blue', 'none'], $ui['fields']['color']);
         $this->assertSame([
             '', 'unused', 'instances',
             'slugs', 'no-slugs', 'statuses', 'no-statuses',
@@ -86,6 +91,30 @@ final class EntryTypesPageTest extends TestCase
     {
         $this->assertSame(['Article'], $this->names(['usage' => 'section']));
         $this->assertSame(['Block'], $this->names(['usage' => 'matrix']));
+    }
+
+    public function test_filtering_by_color(): void
+    {
+        $this->assertSame(['Block'], $this->names(['color' => 'red']));
+        $this->assertSame(['Orphan'], $this->names(['color' => 'blue']));
+        $this->assertSame(['Article'], $this->names(['color' => 'none']));
+    }
+
+    public function test_the_color_filter_is_only_offered_with_two_colors_to_choose_between(): void
+    {
+        foreach (app(EntryTypes::class)->getAllEntryTypes() as $type) {
+            $type->color = null;
+            app(EntryTypes::class)->saveEntryType($type);
+        }
+
+        $this->assertArrayNotHasKey('color', $this->ui()['fields']);
+        $this->assertSame(['', 'green', 'none'], $this->ui('?color=green')['fields']['color'], 'A shared link keeps its own colour');
+    }
+
+    public function test_the_color_filter_reads_colour_in_british_english(): void
+    {
+        $this->assertSame('All colours', t('All colors', category: 'discontent', locale: 'en-GB'));
+        $this->assertSame('All colors', t('All colors', category: 'discontent', locale: 'en-US'));
     }
 
     public function test_the_views(): void
@@ -169,7 +198,7 @@ final class EntryTypesPageTest extends TestCase
 
     public function test_unknown_filters_are_ignored(): void
     {
-        $this->assertSame(['Article', 'Block', 'Orphan'], $this->names(['usage' => 'nope', 'view' => 'nope']));
+        $this->assertSame(['Article', 'Block', 'Orphan'], $this->names(['usage' => 'nope', 'color' => 'nope', 'view' => 'nope']));
     }
 
     public function test_nothing_is_deletable_or_creatable_where_admin_changes_are_off(): void

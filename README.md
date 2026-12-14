@@ -40,7 +40,7 @@ Filter by **section type**, or show: **Has / No URLs**, **Has / No versioning** 
 | Used by | The sections and fields using it |
 | Slug, Status, Post Date, Expiry Date | Whether authors see those fields |
 
-Filter by **usage** (sections, Matrix, CKEditor or other nested entries), or show: **Unused**, **Has instances** (renamed where it's used, each instance listed under it), and **Has / No** for each of the four fields.
+Filter by **usage** (sections, Matrix, CKEditor or other nested entries) or **colour**, or show: **Unused**, **Has instances** (renamed where it's used, each instance listed under it), and **Has / No** for each of the four fields.
 
 ### Fields
 

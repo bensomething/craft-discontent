@@ -17,6 +17,7 @@ use CraftCms\Cms\Field\Contracts\ElementContainerFieldInterface;
 use CraftCms\Cms\Http\Requests\TableRequest;
 use CraftCms\Cms\Http\Responses\CpScreenResponse;
 use CraftCms\Cms\Section\Data\Section;
+use CraftCms\Cms\Shared\Enums\Color;
 use CraftCms\Cms\Support\Facades\EntryTypes;
 use CraftCms\Cms\Support\Facades\Markdown;
 use CraftCms\Cms\Support\Html;
@@ -32,7 +33,7 @@ use function CraftCms\Cms\t;
 
 /**
  * The Entry Types page: Craft's Settings → Entry Types list, plus a usage filter
- * (sections, Matrix, CKEditor, …), a view filter (unused, renamed somewhere, or showing
+ * (sections, Matrix, CKEditor, …), a colour filter, a view filter (unused, renamed somewhere, or showing
  * the slug, status, post date or expiry date) and Slug / Status / Post Date / Expiry Date columns: whether authors see
  * each of those fields.
  *
@@ -45,6 +46,11 @@ readonly class EntryTypesController
     use BuildsFilteredTables;
 
     private const string USAGE = 'usage';
+
+    private const string COLOR = 'color';
+
+    /** The Color filter's value for entry types without a colour. */
+    private const string NO_COLOR = 'none';
 
     private const string VIEW = 'view';
 
@@ -71,7 +77,7 @@ readonly class EntryTypesController
         $this->readOnly = ! $generalConfig->allowAdminChanges;
     }
 
-    /** The page, with any `?search=`, `?usage=` and `?view=` applied, so a filtered link can be shared. */
+    /** The page, with any `?search=`, `?usage=`, `?color=` and `?view=` applied, so a filtered link can be shared. */
     public function index(Request $request): CpScreenResponse
     {
         $values = $this->filterValues($request->query());
@@ -148,6 +154,8 @@ readonly class EntryTypesController
 
         $filters = [
             ...(count($usageOptions) > 2 ? $this->filterField(t('Usage', category: 'discontent'), self::USAGE, $usageOptions) : []),
+            // Likewise colour: offered when there are at least two to choose between.
+            ...(count($colorOptions = $this->colorOptions($values[self::COLOR])) > 2 ? $this->filterField(t('Color'), self::COLOR, $colorOptions) : []),
             ...$this->filterField(t('Filter', category: 'discontent'), self::VIEW, $this->viewOptions($values[self::VIEW])),
         ];
         array_unshift($filters, $this->searchField(count($filters)));
@@ -181,7 +189,7 @@ readonly class EntryTypesController
      * The filters from a query string or a refresh, with anything unknown dropped.
      *
      * @param  array<array-key, mixed>  $input
-     * @return array{search: string, usage: string, view: string}
+     * @return array{search: string, usage: string, color: string, view: string}
      */
     private function filterValues(array $input): array
     {
@@ -190,6 +198,7 @@ readonly class EntryTypesController
         return [
             'search' => $this->searchValue($input),
             self::USAGE => $this->allowedValue($input, self::USAGE, $kinds),
+            self::COLOR => $this->allowedValue($input, self::COLOR, [...array_column(Color::cases(), 'value'), self::NO_COLOR]),
             self::VIEW => $this->allowedValue($input, self::VIEW, self::VIEWS),
         ];
     }
@@ -218,6 +227,42 @@ readonly class EntryTypesController
             ['value' => '', 'label' => t('All entry types', category: 'discontent')],
             ...array_map(fn (string $kind) => ['value' => $kind, 'label' => $labels[$kind]], $kinds),
         ];
+    }
+
+    /**
+     * The colours the entry types use, in Craft's own order, then No color if some have
+     * none, plus whichever is selected, so a shared link keeps its own filter.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private function colorOptions(string $selected): array
+    {
+        $inUse = EntryTypes::getAllEntryTypes()
+            ->map(fn (EntryType $type) => self::colorValue($type))
+            ->push($selected)
+            ->filter(fn (string $value) => $value !== '')
+            ->unique()
+            ->all();
+
+        $options = [['value' => '', 'label' => t('All colors', category: 'discontent')]];
+
+        foreach (Color::cases() as $color) {
+            if (in_array($color->value, $inUse, true)) {
+                $options[] = ['value' => $color->value, 'label' => t($color->name)];
+            }
+        }
+
+        if (in_array(self::NO_COLOR, $inUse, true)) {
+            $options[] = ['value' => self::NO_COLOR, 'label' => t('No color')];
+        }
+
+        return $options;
+    }
+
+    /** An entry type's colour as a filter value: `none` when it has none. */
+    private static function colorValue(EntryType $type): string
+    {
+        return $type->color->value ?? self::NO_COLOR;
     }
 
     /**
@@ -257,12 +302,16 @@ readonly class EntryTypesController
         return $options;
     }
 
-    /** @param array{search: string, usage: string, view: string} $filters */
+    /** @param array{search: string, usage: string, color: string, view: string} $filters */
     private function matchesFilters(EntryType $type, array $filters): bool
     {
         $id = (int) $type->id;
 
         if ($filters[self::USAGE] !== '' && ! $this->usages->isUsedAs($id, $filters[self::USAGE])) {
+            return false;
+        }
+
+        if ($filters[self::COLOR] !== '' && self::colorValue($type) !== $filters[self::COLOR]) {
             return false;
         }
 
